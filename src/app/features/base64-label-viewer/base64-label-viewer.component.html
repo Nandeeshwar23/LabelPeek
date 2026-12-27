@@ -1,0 +1,144 @@
+<main class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)]">
+  <section class="flex min-h-0 flex-col gap-4 border-b border-neutral-200 p-5 lg:overflow-y-auto lg:border-r lg:border-b-0 dark:border-neutral-800" aria-label="Label input">
+    <div class="flex min-h-48 flex-col gap-2 lg:flex-1">
+      <div class="flex items-center justify-between">
+        <label for="label-input" class="text-sm font-medium">Base64 input</label>
+        @if (inputText() || errorMessage()) {
+          <button type="button" class="rounded px-1.5 py-0.5 text-xs text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-neutral-400 dark:hover:text-white" (click)="clearAll()">Clear</button>
+        }
+      </div>
+      <textarea id="label-input" spellcheck="false" autocomplete="off" [value]="inputText()" (input)="onInput($event)" [attr.aria-invalid]="!!errorMessage()" aria-describedby="label-input-error"
+        placeholder="Paste a Base64 label: ZPL, PNG, JPEG or PDF"
+        class="min-h-40 w-full flex-1 resize-none rounded-lg border bg-white p-3 font-mono text-xs leading-5 break-all outline-none placeholder:text-neutral-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-neutral-950 dark:placeholder:text-neutral-400"
+        [class]="errorMessage() ? 'border-red-400 dark:border-red-700' : 'border-neutral-300 dark:border-neutral-700'"></textarea>
+      <p id="label-input-error" role="alert" class="text-sm text-red-700 empty:hidden dark:text-red-400">{{ errorMessage() }}</p>
+    </div>
+
+    <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm transition-colors focus-within:outline-2 focus-within:outline-blue-500"
+      [class]="dragging() ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'border-neutral-300 text-neutral-600 hover:border-neutral-400 hover:text-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-neutral-500 dark:hover:text-white'">
+      <svg lucideUpload class="size-4" aria-hidden="true"></svg>Drop or choose a text file
+      <input type="file" accept="text/*,.txt,.b64" class="sr-only" (change)="onFileSelected($event)">
+    </label>
+
+    <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50" (click)="decodeAndPreview()" [disabled]="loading() || !inputText().trim()">
+      @if (loading()) { <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>Rendering… } @else { Preview label }
+    </button>
+
+    @if (detection(); as result) {
+      <div class="border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <h2 class="font-medium">Details</h2>
+          @if (result.status === 'detected') {
+            <span class="rounded-md bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-950 dark:text-green-300">{{ result.displayName }}</span>
+          } @else {
+            <span class="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300">{{ result.status === 'ambiguous' ? 'Format unclear' : 'Unknown format' }}</span>
+          }
+        </div>
+
+        @if (result.status !== 'detected') {
+          <p class="mb-3 text-neutral-600 dark:text-neutral-400">{{ result.message }}</p>
+          <div class="mb-3 flex items-center gap-2">
+            <label for="format-override" class="shrink-0">Preview as</label>
+            <select id="format-override" class="min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 py-1.5 dark:border-neutral-700 dark:bg-neutral-950" [value]="selectedFormat()" (change)="onManualFormatChange($event)">
+              <option value="">Choose…</option>
+              @for (option of formatOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+            </select>
+            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800" (click)="previewWithManualFormat()" [disabled]="loading() || !selectedFormat()">Preview</button>
+          </div>
+        }
+
+        @if (metadata(); as info) {
+          <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 [&>dd]:text-right [&>dd]:tabular-nums [&>dt]:text-neutral-500 dark:[&>dt]:text-neutral-400">
+            @if (printSize(); as size) { <dt>Print size</dt><dd>{{ size }}</dd> }
+            @if (info.width && info.height && info.format !== 'pdf') { <dt>Pixels</dt><dd>{{ info.width }} × {{ info.height }}</dd> }
+            @if (info.format === 'zpl') {
+              <dt><label for="density">Printer density</label></dt>
+              <dd>
+                <select id="density" class="rounded-md border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950" (change)="onDensityChange($event)">
+                  @for (option of densityOptions; track option.value) { <option [value]="option.value" [selected]="option.value === density()">{{ option.label }}</option> }
+                </select>
+              </dd>
+            }
+            @if (pageCount()) { <dt>{{ info.format === 'pdf' ? 'Pages' : 'Labels' }}</dt><dd>{{ pageCount() }}</dd> }
+            <dt>Decoded size</dt><dd>{{ info.byteLength.toLocaleString() }} bytes</dd>
+          </dl>
+        } @else if (!loading()) {
+          <button type="button" class="inline-flex items-center gap-1.5 text-blue-700 hover:underline dark:text-blue-400" (click)="downloadOriginal()"><svg lucideDownload class="size-4" aria-hidden="true"></svg>Download decoded file</button>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="flex min-h-[70vh] min-w-0 flex-col lg:min-h-0" aria-label="Label preview">
+    @if (metadata(); as info) {
+      <div class="flex min-h-12 flex-wrap items-center justify-between gap-x-4 border-b border-neutral-200 px-4 text-sm dark:border-neutral-800">
+        <div class="flex gap-5 self-stretch">
+          <button type="button" class="border-b-2 py-3" [attr.aria-pressed]="activeTab() === 'label'" (click)="showTab('label')"
+            [class]="activeTab() === 'label' ? 'border-blue-600 font-medium dark:border-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'">Label</button>
+          @if (info.format === 'zpl') {
+            <button type="button" class="border-b-2 py-3" [attr.aria-pressed]="activeTab() === 'source'" (click)="showTab('source')"
+              [class]="activeTab() === 'source' ? 'border-blue-600 font-medium dark:border-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'">ZPL source</button>
+          }
+        </div>
+        <div class="flex items-center gap-1 text-neutral-600 dark:text-neutral-300 [&>button]:rounded-md [&>button]:p-2 [&>button:hover]:bg-neutral-100 [&>button:disabled]:opacity-40 dark:[&>button:hover]:bg-neutral-800">
+          @if (activeTab() === 'label') {
+            <button type="button" (click)="zoomOut()" [disabled]="minZoomReached()" aria-label="Zoom out" title="Zoom out"><svg lucideMinus class="size-4" aria-hidden="true"></svg></button>
+            <button type="button" class="min-w-14 text-xs tabular-nums" (click)="actualSize()" [attr.aria-label]="'Zoom ' + zoomPercent() + '%, reset to 100%'" title="Show at 100%">{{ zoomPercent() }}%</button>
+            <button type="button" (click)="zoomIn()" [disabled]="maxZoomReached()" aria-label="Zoom in" title="Zoom in"><svg lucidePlus class="size-4" aria-hidden="true"></svg></button>
+            <button type="button" class="text-xs" (click)="fitToScreen()" title="Fit the label to the screen">Fit</button>
+            <button type="button" (click)="rotate()" aria-label="Rotate view" title="Rotate view (downloads are not rotated)"><svg lucideRotateCw class="size-4" aria-hidden="true"></svg></button>
+          } @else {
+            <button type="button" class="inline-flex items-center gap-1.5 text-xs" (click)="copyZplSource()"><svg lucideCopy class="size-3.5" aria-hidden="true"></svg>Copy</button>
+            <button type="button" class="inline-flex items-center gap-1.5 text-xs" (click)="downloadZplSource()"><svg lucideDownload class="size-3.5" aria-hidden="true"></svg>Download .zpl</button>
+          }
+        </div>
+      </div>
+
+      <div #previewViewport class="relative h-[60vh] flex-auto overflow-auto bg-neutral-100 p-6 lg:h-0 dark:bg-neutral-950" [class]="activeTab() === 'label' ? 'flex' : 'hidden'">
+        <div class="relative m-auto shrink-0" [style.width.px]="isSideways() ? previewHeight() : previewWidth()" [style.height.px]="isSideways() ? previewWidth() : previewHeight()">
+          <div class="absolute top-1/2 left-1/2 bg-white shadow-md ring-1 ring-black/10" [style.width.px]="previewWidth()" [style.height.px]="previewHeight()" [style.transform]="'translate(-50%, -50%) rotate(' + rotation() + 'deg)'">
+            @if (previewImageUrl(); as imageUrl) {
+              <img [src]="imageUrl" class="block size-full max-w-none" alt="Rendered label">
+            } @else if (info.format === 'pdf') {
+              <canvas #pdfCanvas class="block max-w-none" role="img" aria-label="Rendered PDF page"></canvas>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (activeTab() === 'source') {
+        <pre class="h-[60vh] flex-auto overflow-auto bg-neutral-50 p-5 break-all whitespace-pre-wrap font-mono text-xs leading-5 lg:h-0 dark:bg-neutral-950" tabindex="0" aria-label="ZPL source"><code>{{ decodedZpl() }}</code></pre>
+      }
+
+      @if (info.diagnostics?.length) {
+        <details class="max-h-48 shrink-0 overflow-auto border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <summary class="cursor-pointer font-medium">Renderer notes ({{ info.diagnostics?.length }})</summary>
+          <ul class="mt-2 list-inside list-disc space-y-1">@for (diagnostic of info.diagnostics; track $index) { <li>{{ diagnostic }}</li> }</ul>
+        </details>
+      }
+
+      <div class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 px-4 py-2 text-sm dark:border-neutral-800">
+        @if (pageCount() > 1) {
+          <div class="flex items-center gap-1 [&>button]:rounded-md [&>button]:p-2 [&>button:hover]:bg-neutral-100 [&>button:disabled]:opacity-40 dark:[&>button:hover]:bg-neutral-800">
+            <button type="button" (click)="previousPage()" [disabled]="currentPage() <= 1" [attr.aria-label]="info.format === 'pdf' ? 'Previous page' : 'Previous label'"><svg lucideChevronLeft class="size-4" aria-hidden="true"></svg></button>
+            <span class="tabular-nums" aria-live="polite">{{ currentPage() }} of {{ pageCount() }}</span>
+            <button type="button" (click)="nextPage()" [disabled]="currentPage() >= pageCount()" [attr.aria-label]="info.format === 'pdf' ? 'Next page' : 'Next label'"><svg lucideChevronRight class="size-4" aria-hidden="true"></svg></button>
+          </div>
+        }
+        <p class="text-xs text-neutral-600 dark:text-neutral-400" role="status">{{ feedback() }}</p>
+        <div class="ml-auto flex items-center gap-2">
+          <button type="button" class="rounded-md px-3 py-2 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" (click)="downloadOriginal()">Download original</button>
+          <button type="button" class="inline-flex items-center gap-2 rounded-md border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" (click)="downloadPreviewPng()"><svg lucideDownload class="size-4" aria-hidden="true"></svg>Download PNG</button>
+        </div>
+      </div>
+    } @else {
+      <div class="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-100 p-8 text-center text-sm text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
+        @if (loading()) {
+          <svg lucideLoaderCircle class="size-6 animate-spin" aria-hidden="true"></svg><p role="status">Rendering label…</p>
+        } @else {
+          <svg lucideBarcode class="size-10 text-neutral-400 dark:text-neutral-600" aria-hidden="true"></svg><p>Your label will appear here.</p>
+        }
+      </div>
+    }
+  </section>
+</main>

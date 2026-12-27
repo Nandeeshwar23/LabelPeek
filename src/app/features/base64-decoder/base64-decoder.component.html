@@ -1,0 +1,46 @@
+<main class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
+  <section class="flex min-h-0 flex-col gap-4 border-b border-neutral-200 p-5 lg:border-r lg:border-b-0 dark:border-neutral-800" aria-label="Encoded input">
+    <div class="flex min-h-56 flex-1 flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <label for="decoder-input" class="text-sm font-medium">Base64 input</label>
+        @if (inputText() || errorMessage()) {
+          <button type="button" class="rounded px-1.5 py-0.5 text-xs text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-neutral-400 dark:hover:text-white" (click)="clear()">Clear</button>
+        }
+      </div>
+      <textarea id="decoder-input" spellcheck="false" autocomplete="off" [value]="inputText()" (input)="onInput($event)" [attr.aria-invalid]="!!errorMessage()" aria-describedby="decoder-input-error"
+        placeholder="Paste any Base64, Base64URL or data URI"
+        class="min-h-40 w-full flex-1 resize-none rounded-lg border bg-white p-3 font-mono text-xs leading-5 break-all outline-none placeholder:text-neutral-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-neutral-950 dark:placeholder:text-neutral-400"
+        [class]="errorMessage() ? 'border-red-400 dark:border-red-700' : 'border-neutral-300 dark:border-neutral-700'"></textarea>
+      <p id="decoder-input-error" role="alert" class="text-sm text-red-700 empty:hidden dark:text-red-400">{{ errorMessage() }}</p>
+    </div>
+    <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm transition-colors focus-within:outline-2 focus-within:outline-blue-500"
+      [class]="dragging() ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'border-neutral-300 text-neutral-600 hover:border-neutral-400 hover:text-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-neutral-500 dark:hover:text-white'">
+      <svg lucideUpload class="size-4" aria-hidden="true"></svg>Drop or choose a text file
+      <input type="file" accept="text/*,.txt,.b64" class="sr-only" (change)="onFileSelected($event)">
+    </label>
+  </section>
+
+  <section class="flex min-h-[50vh] min-w-0 flex-col gap-2 p-5 lg:min-h-0" aria-label="Decoded output">
+    <div class="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1">
+      <h2 class="text-sm font-medium">Decoded output</h2>
+      @if (result(); as decoded) {
+        <p class="text-xs text-neutral-500 tabular-nums dark:text-neutral-400">{{ decoded.content.kind === 'text' ? decoded.content.encoding + ' text' : decoded.content.typeName }} · {{ decoded.bytes.length.toLocaleString() }} bytes</p>
+      }
+    </div>
+    <pre class="min-h-40 flex-1 overflow-auto rounded-lg border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs leading-5 focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-neutral-800 dark:bg-neutral-950" tabindex="0" aria-label="Decoded output"
+      [class]="result()?.content?.kind === 'binary' ? 'whitespace-pre' : 'break-words whitespace-pre-wrap'">@if (result()) {<code>{{ displayText() }}</code>} @else {<span class="text-neutral-500 dark:text-neutral-400">Decoded text will appear here.</span>}</pre>
+    @if (notice()) { <p class="text-sm text-neutral-600 dark:text-neutral-400">{{ notice() }}</p> }
+    @if (result(); as decoded) {
+      <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        @if (decoded.content.kind === 'text') {
+          <button type="button" class="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500" (click)="copyText()"><svg lucideCopy class="size-4" aria-hidden="true"></svg>Copy text</button>
+        }
+        <button type="button" class="inline-flex items-center gap-2 rounded-md border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" (click)="download()"><svg lucideDownload class="size-4" aria-hidden="true"></svg>Download</button>
+        @if (decoded.isLabel) {
+          <button type="button" class="inline-flex items-center gap-2 rounded-md border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" (click)="openLabel.emit(inputText())"><svg lucideBarcode class="size-4" aria-hidden="true"></svg>Open in label viewer</button>
+        }
+        <p class="text-xs text-neutral-600 dark:text-neutral-400" role="status">{{ feedback() }}</p>
+      </div>
+    }
+  </section>
+</main>
